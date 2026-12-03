@@ -5,29 +5,27 @@
     <p class="eyebrow">{{ brand.name }}</p>
     <h1 id="hero-title">{{ brand.headline }}</h1>
     <p class="lede">{{ brand.summary }}</p>
-    {% if features.accounts %}<a class="button" href="/signup">Create your account <span aria-hidden="true">↗</span></a>
-    {% else %}<a class="button" href="#piece">Take a look <span aria-hidden="true">↓</span></a>
-    <p class="muted soon">Log in and sign up: coming soon.</p>{% endif %}
+    <a class="button" href="/rag">Ask a question <span aria-hidden="true">→</span></a>
+    <p class="muted soon"><a href="/rag/sources">See the MedlinePlus pages it uses</a></p>
   </div>
-  <div id="piece" class="piece-wrap">
-    <figure class="piece">
-      <img src="/static/art/cat.jpg" alt="A white and orange cat asleep on a desk next to a calculator" width="768" height="959">
-      <figcaption>Today's piece</figcaption>
-    </figure>
-    <details class="whats-this">
-      <summary>What am I looking at?</summary>
-      <p>A cat asleep at a noodle shop in Taiwan.</p>
-    </details>
+  <div class="panel how-it-works">
+    <p class="eyebrow">How it works</p>
+    <ol>
+      <li><strong>You ask</strong> a question about diabetes.</li>
+      <li><strong>It searches first:</strong> it finds the matching passages in MedlinePlus pages.</li>
+      <li><strong>It answers only from them</strong> and links each passage, so you can check.</li>
+    </ol>
+    <p class="muted">If the pages don't cover your question, it says so instead of guessing. In an emergency, it tells you to call 911.</p>
   </div>
 </section>
 <section id="idea" class="two-column" aria-labelledby="idea-title">
   <div><p class="eyebrow">The idea</p><h2 id="idea-title">Why {{ brand.name }}?</h2></div>
   <div><p>{{ brand.promise }}</p>
-  <p class="muted">Built with Python and FastAPI, one feature at a time.</p></div>
+  <p class="muted">Built with Python and FastAPI. Not medical advice: always check with your doctor.</p></div>
 </section>
 <section id="next" class="panel" aria-labelledby="next-title">
-  <p class="eyebrow">What comes next</p>
-  {% if features.accounts %}<h2 id="next-title">Your own space starts here.</h2><p>Make an account, sign in, and see how the server protects your member space.</p><a class="text-link" href="/signup">Join {{ brand.name }} →</a>
-  {% else %}<h2 id="next-title">First the gallery. Then a place to belong.</h2><p>Log in and sign up are not built yet. They come in the next lesson.</p>{% endif %}
+  <p class="eyebrow">Your account</p>
+  {% if features.accounts %}<h2 id="next-title">Your questions stay yours.</h2><p>Make a free account to ask questions. Your questions and answers stay private to your account.</p><a class="text-link" href="/signup">Join {{ brand.name }} →</a>
+  {% else %}<h2 id="next-title">Accounts are coming next.</h2><p>Log in and sign up are not built yet.</p>{% endif %}
 </section>
 {% endblock %}
