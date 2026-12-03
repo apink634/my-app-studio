@@ -20,3 +20,5 @@
 .rag-form input{width:100%;padding:12px;border:1px solid var(--ink);border-radius:5px;background:var(--paper);color:var(--ink)}
 .rag-form label{font-weight:650}
 .rag-form .button{justify-self:start}
+
+.how-it-works{margin:0}.how-it-works ol{margin:0 0 18px;padding-left:22px}.how-it-works li{margin-bottom:10px}

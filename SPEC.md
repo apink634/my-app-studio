@@ -24,7 +24,7 @@ Keep account actions honest about their unfinished state.
 | Decision | Agreement |
 |---|---|
 | Visitor and concrete use situation | A bored student in class looking for something to do. |
-| Reused IS117 brand, or name / promise / primary archetype | IS117 brand not reused (it was a resume site). Name: MiniGallery. Promise: "Something more interesting to look at instead of zoning out in class." Primary archetype: Explorer, with some Jester in the voice. |
+| Reused IS117 brand, or name / promise / primary archetype | *(Changed 2026-12-02: renamed to **DiabetesSourced**, promise "Answers about diabetes that show exactly where they came from, so you can check them yourself", Caregiver with some Sage, because the app's main feature is now the diabetes RAG app. The original Studio choice is kept below.)* IS117 brand not reused (it was a resume site). Name: MiniGallery. Promise: "Something more interesting to look at instead of zoning out in class." Primary archetype: Explorer, with some Jester in the voice. |
 | One visible choice and visitor benefit | The page leads with the learner's own photo (`app/static/art/cat.jpg`) and a clickable "What am I looking at?" caption. Intended benefit: something more interesting to look at than zoning out. |
 | Own issue / branch / PR | [Issue #1](https://github.com/apink634/my-app-studio/issues/1); branch `app-001-homepage`; [PR #2](https://github.com/apink634/my-app-studio/pull/2) |
 
