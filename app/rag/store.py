@@ -239,3 +239,14 @@ def recent_count(settings: Settings, user_id: str, seconds: int) -> int:
             (user_id, int(time.time()) - seconds),
         ).fetchone()
     return row["n"]
+
+
+def user_queries(settings: Settings, user_id: str, limit: int = 30) -> list[dict]:
+    """One member's most recent questions and answers, oldest first, for the chat."""
+    with database.connect(settings) as connection:
+        rows = connection.execute(
+            "SELECT * FROM rag_queries WHERE user_id = ?"
+            " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+    return [{**dict(row), "trace": json.loads(row["trace"])} for row in reversed(rows)]

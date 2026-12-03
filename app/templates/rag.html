@@ -1,30 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Diabetes source search · {{ brand.name }}{% endblock %}
+{% block title %}Ask about diabetes · {{ brand.name }}{% endblock %}
 {% block content %}
-<section class="rag" aria-labelledby="rag-title">
-  <p class="eyebrow">Ask a question</p>
-  <h1 id="rag-title">Ask about diabetes, answered from MedlinePlus</h1>
-  <p class="lede">Every answer is written only from MedlinePlus diabetes summaries and shows the passages and facts it used.</p>
-  <div class="panel rag-limits">
-    <h2>Before you ask</h2>
-    <ul>
-      <li><strong>Not medical advice.</strong> This app can't diagnose you. In an emergency, call 911.</li>
-      <li>It only knows {{ sources|length }} MedlinePlus pages. If they don't cover your question, it says so.</li>
-      <li>Answers are written by an AI model and can still be wrong. Open the cited source to check.</li>
-    </ul>
-    <p><a href="/rag/sources">See the imported sources and how they're stored</a></p>
+<section class="chat-page" aria-labelledby="rag-title">
+  <header class="chat-head">
+    <h1 id="rag-title">Ask about diabetes</h1>
+    <p class="chat-note"><strong>Not medical advice.</strong> Answers come only from {{ sources|length }} MedlinePlus pages, and can still be wrong, so check the linked source. In an emergency, call 911. <a href="/rag/sources">See the sources</a></p>
+  </header>
+
+  <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation">
+    <div class="msg bot">
+      <p class="who">{{ brand.name }}</p>
+      <div class="bubble">
+        <p>Hi! Ask me anything about diabetes. I answer only from MedlinePlus, and every answer links the passages it came from. If my pages don't cover your question, I'll say so instead of guessing.</p>
+      </div>
+    </div>
+
+    {% for m in conversation %}
+    <div class="msg you" id="m-{{ m.id }}">
+      <p class="who">You</p>
+      <div class="bubble"><p>{{ m.question }}</p></div>
+    </div>
+    <div class="msg bot{% if m.outcome == 'emergency' %} urgent{% elif m.outcome == 'not_covered' %} unsure{% endif %}">
+      <p class="who">{{ brand.name }}{% if m.outcome == 'not_covered' %} · <span class="tag">Not in my sources</span>{% elif m.outcome == 'emergency' %} · <span class="tag">Emergency</span>{% endif %}</p>
+      <div class="bubble">
+        <p class="answer">{% for part in m.parts %}{% if part.cite %}<a class="cite" href="{{ part.url }}" title="{{ part.title }} (MedlinePlus)">{{ part.cite }}</a>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
+        {% if m.sources %}
+        <p class="sources-label">Sources</p>
+        <ul class="sources">
+          {% for s in m.sources %}<li><a href="{{ s.url }}"><span class="cite">{{ s.cite }}</span> {{ s.title }} · MedlinePlus</a></li>{% endfor %}
+        </ul>
+        {% endif %}
+        <p class="how"><a href="/rag/trace/{{ m.id }}">How I got this answer →</a></p>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if user and not conversation %}
+    <div class="suggest">
+      <p class="sources-label">Try asking</p>
+      {% for s in suggestions %}
+      <form method="post" action="/rag/ask" class="suggest-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="question" value="{{ s }}">
+        <button type="submit" class="chip">{{ s }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
+
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+
   {% if user %}
-  <form method="post" action="/rag/ask" class="rag-form">
+  <form method="post" action="/rag/ask" class="composer" id="composer">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="question">Your question</label>
-    <input id="question" name="question" type="text" required minlength="3" maxlength="300" placeholder="What are common diabetes symptoms?">
-    <button class="button" type="submit">Ask</button>
+    <label for="question" class="visually-hidden">Your question</label>
+    <input id="question" name="question" type="text" required minlength="3" maxlength="{{ max_question }}" placeholder="Ask a question about diabetes…" value="{{ draft or '' }}" autocomplete="off">
+    <button class="button send" type="submit">Send <span aria-hidden="true">↑</span></button>
   </form>
+  <p class="chat-hint">Each question is answered on its own; I don't use earlier messages. Your conversation is private to your account.</p>
   {% else %}
-  <p><a class="button" href="/login">Log in to ask a question</a> · <a href="/signup">Create an account</a></p>
+  <p class="chat-login"><a class="button" href="/login">Log in to ask a question</a> or <a href="/signup">create an account</a></p>
   {% endif %}
-  <p class="rag-credit">Source: MedlinePlus, National Library of Medicine.</p>
 </section>
+<script src="/static/chat.js" defer></script>
 {% endblock %}
