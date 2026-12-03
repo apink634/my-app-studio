@@ -320,7 +320,14 @@ def test_member_question_shows_an_answer_trace_only_to_its_owner(client, setting
         follow_redirects=False,
     )
     assert response.status_code == 303
-    location = response.headers["location"]
+    assert response.headers["location"].startswith("/rag#m-")
+    trace_id = response.headers["location"].split("#m-")[1]
+    chat = client.get("/rag")
+    assert "What are symptoms of diabetes?" in chat.text
+    assert "Thirst is a common symptom." in chat.text
+    assert 'class="cite" href="https://medlineplus.gov/a.html"' in chat.text
+    location = f"/rag/trace/{trace_id}"
+    assert f'href="{location}"' in chat.text
     trace = client.get(location)
     assert trace.status_code == 200
     assert "Thirst is a common symptom. [S1]" in trace.text
@@ -328,6 +335,30 @@ def test_member_question_shows_an_answer_trace_only_to_its_owner(client, setting
     client.post("/logout", data={"csrf_token": form_token(client)})
     member(client, "someone_else")
     assert client.get(location).status_code == 404
+    assert "What are symptoms of diabetes?" not in client.get("/rag").text
+
+
+def test_chat_shows_suggestions_then_labels_answers_it_cannot_give(client, settings):
+    prepared(settings)
+    member(client)
+    use_fakes(client)
+    first = client.get("/rag").text
+    assert "Try asking" in first and 'class="chip"' in first
+    client.post(
+        "/rag/ask",
+        data={
+            "question": "Am I having a heart attack?",
+            "csrf_token": form_token(client),
+        },
+    )
+    client.post(
+        "/rag/ask",
+        data={"question": "zzz qqq xxx", "csrf_token": form_token(client)},
+    )
+    chat = client.get("/rag").text
+    assert 'class="chip"' not in chat
+    assert chat.index("Am I having a heart attack?") < chat.index("zzz qqq xxx")
+    assert ">Emergency<" in chat and ">Not in my sources<" in chat
 
 
 def test_ask_requires_csrf_and_rejects_empty_questions(client, settings):

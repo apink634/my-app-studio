@@ -1,8 +1,10 @@
-"""RAG pages: ask a question (members), read its trace (owner), see the sources.
+"""RAG pages: a chat to ask questions (members), each answer's trace (owner), sources.
 
 Asking needs a signed-in member and a CSRF token, and is limited per hour, so a
 public demo cannot run up the model bill. Import is not a web route at all.
 """
+
+import re
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -15,6 +17,67 @@ router = APIRouter()
 
 HOURLY_LIMIT = 20
 MAX_QUESTION = 300
+CITE = re.compile(r"\[([SG]\d+)\]")
+SUGGESTIONS = (
+    "What are common diabetes symptoms?",
+    "What is the difference between type 1 and type 2 diabetes?",
+    "Which complications are linked to high blood sugar?",
+)
+
+
+def _sources_by_id(trace: dict) -> dict:
+    """S1, S2… and G1, G2… mapped to the page each one came from."""
+    found = {}
+    for number, passage in enumerate(trace.get("passages") or [], start=1):
+        found[f"S{number}"] = {"title": passage["title"], "url": passage["url"]}
+    for number, fact in enumerate(trace.get("facts") or [], start=1):
+        found[f"G{number}"] = {"title": fact["title"], "url": fact["url"]}
+    return found
+
+
+def message(record: dict) -> dict:
+    """One saved answer, split into text and citation links for a chat bubble."""
+    known = _sources_by_id(record["trace"])
+    parts = []
+    for piece in CITE.split(record["answer"]):
+        if piece in known:
+            parts.append({"cite": piece, **known[piece]})
+        elif piece:
+            parts.append({"text": piece})
+    cited = (record["trace"].get("citations") or {}).get("cited", [])
+    sources, seen = [], set()
+    for cite in cited:
+        if cite in known and known[cite]["url"] not in seen:
+            seen.add(known[cite]["url"])
+            sources.append({"cite": cite, **known[cite]})
+    return {
+        "id": record["id"],
+        "question": record["question"],
+        "outcome": record["outcome"],
+        "parts": parts,
+        "sources": sources,
+    }
+
+
+def _chat(request: Request, user, status: int = 200, **extra):
+    """The chat page: the member's conversation so far, or a welcome."""
+    settings = request.app.state.settings
+    conversation = (
+        [message(record) for record in store.user_queries(settings, user["id"])]
+        if user
+        else []
+    )
+    return _page(
+        request,
+        "rag.html",
+        status,
+        user=user,
+        sources=store.summary(settings),
+        conversation=conversation,
+        suggestions=SUGGESTIONS,
+        max_question=MAX_QUESTION,
+        **extra,
+    )
 
 
 def _services(request: Request):
@@ -29,38 +92,33 @@ def _services(request: Request):
 
 @router.get("/rag", include_in_schema=False)
 def rag_home(request: Request):
-    """Explain the app and show the question form to signed-in members."""
-    user = security.authenticate(request)
-    sources = store.summary(request.app.state.settings)
-    return _page(request, "rag.html", user=user, sources=sources)
+    """The chat: past questions and answers, and a box to ask the next one."""
+    return _chat(request, security.authenticate(request))
 
 
 @router.post("/rag/ask", include_in_schema=False)
 def rag_ask(request: Request, question: str = Form(""), csrf_token: str = Form("")):
-    """Run one question through retrieval and generation, then show its trace."""
+    """Run one question through retrieval and generation, then show it in the chat."""
     security.require_csrf(request, csrf_token)
     user = security.authenticate(request)
     if user is None:
         return RedirectResponse("/login", status_code=303)
     settings = request.app.state.settings
-    sources = store.summary(settings)
     question = question.strip()
     if not 3 <= len(question) <= MAX_QUESTION:
-        return _page(
+        return _chat(
             request,
-            "rag.html",
+            user,
             422,
-            user=user,
-            sources=sources,
+            draft=question,
             error=f"Ask a question between 3 and {MAX_QUESTION} characters.",
         )
     if store.recent_count(settings, user["id"], 3600) >= HOURLY_LIMIT:
-        return _page(
+        return _chat(
             request,
-            "rag.html",
+            user,
             429,
-            user=user,
-            sources=sources,
+            draft=question,
             error=f"You've asked {HOURLY_LIMIT} questions this hour. Try again later.",
         )
     try:
@@ -68,15 +126,14 @@ def rag_ask(request: Request, question: str = Form(""), csrf_token: str = Form("
         trace_id = pipeline.ask(settings, question, embedder, model, user["id"])
     except Exception:  # pylint: disable=broad-exception-caught
         # Provider errors can include request details; never echo them to visitors.
-        return _page(
+        return _chat(
             request,
-            "rag.html",
+            user,
             503,
-            user=user,
-            sources=sources,
+            draft=question,
             error="The answer service is unavailable right now. Please try again.",
         )
-    return RedirectResponse(f"/rag/trace/{trace_id}", status_code=303)
+    return RedirectResponse(f"/rag#m-{trace_id}", status_code=303)
 
 
 @router.get("/rag/trace/{trace_id}", include_in_schema=False)
